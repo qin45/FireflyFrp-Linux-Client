@@ -13,6 +13,13 @@ FireflyFrp（萤火内网穿透）Linux 原生客户端，包含 **CLI（命令�
 - 映射地址在线后可点击复制，并弹出提示
 - 浅色 / 深色 / 跟随系统主题（GUI）
 
+## 相关仓库
+
+- 服务端：<https://github.com/qin45/FireflyFrp-Server>
+- Windows 客户端：<https://github.com/qin45/FireflyFrp-Client>
+- Android 客户端：<https://github.com/qin45/FireflyFrp-Andriod-Client>
+- 修改版 frp 内核（frps/frpc 源码）：<https://github.com/qin45/FireflyFrp-Core>
+
 ## 架构
 
 CLI 和 GUI 都通过 Unix socket 与用户级守护进程通信，守护进程负责：

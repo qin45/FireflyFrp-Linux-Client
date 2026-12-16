@@ -13,6 +13,13 @@ Native Linux client for FireflyFrp (萤火内网穿透), with a **CLI (command +
 - Clicking the public address while online copies it and shows a toast
 - Light / dark / follow-system theme (GUI)
 
+## Repositories
+
+- Server: <https://github.com/qin45/FireflyFrp-Server>
+- Windows client: <https://github.com/qin45/FireflyFrp-Client>
+- Android client: <https://github.com/qin45/FireflyFrp-Andriod-Client>
+- Modified frp core (frps/frpc source): <https://github.com/qin45/FireflyFrp-Core>
+
 ## Architecture
 
 Both front ends talk to a per-user daemon over a Unix socket. The daemon owns the session (restored automatically), polls `/api/v1/user`, manages one `frpc` process per tunnel, and stops tunnels on quota exhaustion.
