@@ -474,6 +474,19 @@ class Daemon:
             )
             if looks_error and not tail:
                 state["error"] = f"frpc 异常退出（代码 {info.exit_code}）"
+            has_session = self.session is not None
+        # Refresh immediately so the tunnel is shown as disconnected (and not as
+        # "other client") without waiting for the next poll interval.
+        if has_session:
+            threading.Thread(
+                target=self._refresh_after_exit, daemon=True, name="fireflyfrp-exit-refresh"
+            ).start()
+
+    def _refresh_after_exit(self) -> None:
+        try:
+            self.refresh_user()
+        except Exception:  # noqa: BLE001
+            pass
 
     def stop(self, ref: str) -> dict[str, Any]:
         with self._cmd_lock:

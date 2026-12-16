@@ -127,6 +127,34 @@ class DaemonFlowTests(DaemonTestBase):
         self.assertIsNotNone(daemon.tunnel_configs.load(tid))
         daemon.stop("mc")
 
+    def test_frpc_exit_refreshes_status(self):
+        # Simulate an external kick/takeover: frpc exits after a short time and
+        # the backend marks the tunnel inactive.
+        exiting = self.root / "fake-frpc-exit"
+        exiting.write_text("#!/bin/sh\nsleep 2\nexit 0\n", encoding="utf-8")
+        exiting.chmod(0o755)
+        config = json.loads(self.config_path.read_text(encoding="utf-8"))
+        config["frpcPath"] = str(exiting)
+        self.config_path.write_text(json.dumps(config), encoding="utf-8")
+        daemon = self.make_daemon()
+        daemon.login(None, "Qin123", "password123")
+        daemon.create("tcp", "mc", "127.0.0.1", 25565)
+        self.backend.tunnels[0]["auto_activate"] = True
+        status = daemon.start("mc")
+        self.assertEqual(status["tunnels"][0]["status_kind"], "online")
+        # External takeover: backend rotates the token and clears active.
+        self.backend.tunnels[0]["auto_activate"] = False
+        self.backend.tunnels[0]["active"] = False
+        deadline = time.time() + 8
+        tunnel = None
+        while time.time() < deadline:
+            tunnel = daemon.status()["tunnels"][0]
+            if not tunnel["local_running"] and tunnel["status_kind"] != "online":
+                break
+            time.sleep(0.2)
+        self.assertFalse(tunnel["local_running"])
+        self.assertEqual(tunnel["status_kind"], "closed")
+
     def test_no_traffic_blocks_start(self):
         self.backend.set_remaining("Qin123", 0)
         daemon = self.make_daemon()
