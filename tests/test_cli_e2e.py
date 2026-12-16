@@ -76,7 +76,7 @@ class CliEndToEndTests(unittest.TestCase):
 
     def test_full_cli_flow(self) -> None:
         result = self.run_cli("version")
-        self.assertIn("1.0.3", result.stdout)
+        self.assertIn("1.0.0", result.stdout)
 
         result = self.run_cli("register", "-u", "alice", "--password", "password123")
         self.assertIn("alice", result.stdout)

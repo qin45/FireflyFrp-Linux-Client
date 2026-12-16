@@ -605,6 +605,9 @@ class MainView:
         self.more_button = Gtk.MenuButton()
         self.more_button.set_icon_name("open-menu-symbolic")
         self.more_button.set_tooltip_text("更多")
+        self._menu_theme_label = (
+            "浅色模式" if Adw.StyleManager.get_default().get_dark() else "深色模式"
+        )
         self.more_button.set_menu_model(self.window._more_menu())
         header.pack_end(self.more_button)
         header.pack_end(refresh_button)
@@ -719,7 +722,14 @@ class MainView:
         connection_error = str(status.get("connection_error") or "")
         self.connection_label.set_text(f"连接中断：{connection_error}" if connection_error else "")
         self.connection_label.set_visible(bool(connection_error))
-        self.more_button.set_menu_model(self.window._more_menu())
+        # Rebuilding the menu model every poll closes an open popover, so only
+        # replace it when the theme label actually changes.
+        theme_label = (
+            "浅色模式" if Adw.StyleManager.get_default().get_dark() else "深色模式"
+        )
+        if getattr(self, "_menu_theme_label", None) != theme_label:
+            self._menu_theme_label = theme_label
+            self.more_button.set_menu_model(self.window._more_menu())
 
         tunnels = list(status.get("tunnels") or [])
         self.tunnels = tunnels

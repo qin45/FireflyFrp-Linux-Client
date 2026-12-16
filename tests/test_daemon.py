@@ -242,7 +242,7 @@ class DaemonSocketTests(DaemonTestBase):
             {"username": "Qin123", "password": "password123", "remember": True},
         )
         self.assertTrue(status["authenticated"])
-        self.assertEqual(status["version"], "1.0.3")
+        self.assertEqual(status["version"], "1.0.0")
 
         with self.assertRaises(DaemonClientError) as ctx:
             client.request("login", {"username": "Qin123", "password": "wrong", "remember": False})

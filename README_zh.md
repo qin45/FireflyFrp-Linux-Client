@@ -29,14 +29,14 @@ CLI 和 GUI 都通过 Unix socket 与用户级守护进程通信，守护进程�
 
 ```bash
 # 只安装图形界面（独立包，不依赖 fireflyfrp-cli）
-sudo dpkg -i fireflyfrp-gui_1.0.3_amd64.deb
+sudo dpkg -i fireflyfrp-gui_1.0.0_amd64.deb
 sudo apt-get -f install   # 如有缺少依赖
 
 # 或只安装命令行版本
-sudo dpkg -i fireflyfrp-cli_1.0.3_amd64.deb
+sudo dpkg -i fireflyfrp-cli_1.0.0_amd64.deb
 
 # 两个都安装也可以（两者文件互不冲突）
-sudo dpkg -i fireflyfrp-cli_1.0.3_amd64.deb fireflyfrp-gui_1.0.3_amd64.deb
+sudo dpkg -i fireflyfrp-cli_1.0.0_amd64.deb fireflyfrp-gui_1.0.0_amd64.deb
 ```
 
 - `fireflyfrp-cli`：命令行客户端、守护进程、内置 `frpc`、systemd 用户服务、`/etc/fireflyfrp/client.config.json` 默认配置
@@ -46,9 +46,9 @@ sudo dpkg -i fireflyfrp-cli_1.0.3_amd64.deb fireflyfrp-gui_1.0.3_amd64.deb
 
 ```bash
 # 独立 GUI 包
-sudo dnf install ./fireflyfrp-gui-1.0.3-1.*.x86_64.rpm
+sudo dnf install ./fireflyfrp-gui-1.0.0-1.*.x86_64.rpm
 # 或 CLI 包
-sudo dnf install ./fireflyfrp-cli-1.0.3-1.*.x86_64.rpm
+sudo dnf install ./fireflyfrp-cli-1.0.0-1.*.x86_64.rpm
 ```
 
 GUI 运行依赖：`python3-gi`、`gir1.2-gtk-4.0`、`gir1.2-adw-1`（RPM：`python3-gobject`、`gtk4`、`libadwaita`）。
@@ -199,11 +199,11 @@ packaging/stage.sh
 
 # Debian/Ubuntu（需要 dpkg-deb）
 packaging/build-deb.sh
-# 输出 dist/fireflyfrp-cli_1.0.3_amd64.deb、dist/fireflyfrp-gui_1.0.3_amd64.deb（独立包）
+# 输出 dist/fireflyfrp-cli_1.0.0_amd64.deb、dist/fireflyfrp-gui_1.0.0_amd64.deb（独立包）
 
 # Red Hat 系（需要 rpmbuild，例如 sudo apt install rpm）
 packaging/build-rpm.sh
-# 输出 dist/fireflyfrp-cli-1.0.3-1.*.x86_64.rpm、dist/fireflyfrp-gui-1.0.3-1.*.x86_64.rpm（独立包）
+# 输出 dist/fireflyfrp-cli-1.0.0-1.*.x86_64.rpm、dist/fireflyfrp-gui-1.0.0-1.*.x86_64.rpm（独立包）
 ```
 
 ## 测试
@@ -219,4 +219,4 @@ PYTHONPATH=src:. python3 -m unittest discover -s tests
 ## 许可证
 
 - 客户端自有代码：MIT（见 `LICENSE`）
-- 内置的 `frpc`：frp 0.72.0，Apache License 2.0（见 `licenses/Apache-2.0.txt` 和 `THIRD_PARTY_NOTICES.md`）
+- 内置的 `frpc`：基于 frp 0.72.0 的 FireflyFrp 修改版（源码 <https://github.com/qin45/FireflyFrp-Core>），Apache License 2.0（见 `licenses/Apache-2.0.txt` 和 `THIRD_PARTY_NOTICES.md`）

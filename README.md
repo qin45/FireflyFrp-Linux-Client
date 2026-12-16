@@ -25,14 +25,14 @@ Closing the terminal or the GUI window leaves the daemon and its tunnels running
 
 ```bash
 # GUI only (standalone package, no dependency on fireflyfrp-cli)
-sudo dpkg -i fireflyfrp-gui_1.0.3_amd64.deb
+sudo dpkg -i fireflyfrp-gui_1.0.0_amd64.deb
 sudo apt-get -f install   # if dependencies are missing
 
 # Or CLI only
-sudo dpkg -i fireflyfrp-cli_1.0.3_amd64.deb
+sudo dpkg -i fireflyfrp-cli_1.0.0_amd64.deb
 
 # Installing both also works (their files do not conflict)
-sudo dpkg -i fireflyfrp-cli_1.0.3_amd64.deb fireflyfrp-gui_1.0.3_amd64.deb
+sudo dpkg -i fireflyfrp-cli_1.0.0_amd64.deb fireflyfrp-gui_1.0.0_amd64.deb
 ```
 
 - `fireflyfrp-cli`: CLI, daemon, bundled `frpc`, systemd user unit, default `/etc/fireflyfrp/client.config.json`
@@ -42,9 +42,9 @@ sudo dpkg -i fireflyfrp-cli_1.0.3_amd64.deb fireflyfrp-gui_1.0.3_amd64.deb
 
 ```bash
 # Standalone GUI package
-sudo dnf install ./fireflyfrp-gui-1.0.3-1.*.x86_64.rpm
+sudo dnf install ./fireflyfrp-gui-1.0.0-1.*.x86_64.rpm
 # Or the CLI package
-sudo dnf install ./fireflyfrp-cli-1.0.3-1.*.x86_64.rpm
+sudo dnf install ./fireflyfrp-cli-1.0.0-1.*.x86_64.rpm
 ```
 
 GUI runtime dependencies: `python3-gobject`, `gtk4`, `libadwaita`, `gobject-introspection` (Debian: `python3-gi`, `gir1.2-gtk-4.0`, `gir1.2-adw-1`).
@@ -195,11 +195,11 @@ packaging/stage.sh
 
 # Debian/Ubuntu (requires dpkg-deb)
 packaging/build-deb.sh
-# dist/fireflyfrp-cli_1.0.3_amd64.deb, dist/fireflyfrp-gui_1.0.3_amd64.deb (standalone)
+# dist/fireflyfrp-cli_1.0.0_amd64.deb, dist/fireflyfrp-gui_1.0.0_amd64.deb (standalone)
 
 # Red Hat family (requires rpmbuild, e.g. sudo apt install rpm)
 packaging/build-rpm.sh
-# dist/fireflyfrp-cli-1.0.3-1.*.x86_64.rpm, dist/fireflyfrp-gui-1.0.3-1.*.x86_64.rpm (standalone)
+# dist/fireflyfrp-cli-1.0.0-1.*.x86_64.rpm, dist/fireflyfrp-gui-1.0.0-1.*.x86_64.rpm (standalone)
 ```
 
 ## Tests
@@ -215,4 +215,4 @@ Tests cover configuration, error localization, 0600 token storage, certificate t
 ## License
 
 - Client code: MIT (see `LICENSE`)
-- Bundled `frpc`: frp 0.72.0, Apache License 2.0 (see `licenses/Apache-2.0.txt` and `THIRD_PARTY_NOTICES.md`)
+- Bundled `frpc`: FireflyFrp-modified build based on frp 0.72.0 (source: <https://github.com/qin45/FireflyFrp-Core>), Apache License 2.0 (see `licenses/Apache-2.0.txt` and `THIRD_PARTY_NOTICES.md`)
