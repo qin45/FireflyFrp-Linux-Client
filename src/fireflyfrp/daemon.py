@@ -18,6 +18,8 @@ from .frpc import FrpcExitInfo, FrpcProcessManager
 from .tls import CertificateTrustStore
 from .tunnel_store import TunnelConfigStore
 
+# Bumped whenever daemon IPC/behavior changes so clients restart stale daemons.
+DAEMON_PROTOCOL = 2
 TUNNEL_TYPES = ("tcp", "udp", "http", "https")
 _USERNAME_RE = __import__("re").compile(r"^[A-Za-z0-9_-]{3,32}$")
 
@@ -28,6 +30,34 @@ class DaemonError(Exception):
         self.message = message
         self.code = code
         self.data = data
+
+
+def friendly_exit_notice(log_text: str) -> str | None:
+    """把 frpc 的登录拒绝日志转换为中文提示。
+
+    返回 None 表示不是登录拒绝；返回空字符串表示隧道令牌失效（通常已被
+    其他客户端接管），调用方应按正常断开处理。
+    """
+    if not log_text:
+        return None
+    marker = "login to the server failed:"
+    index = log_text.lower().rfind(marker)
+    if index < 0:
+        return None
+    reason = log_text[index + len(marker) :].splitlines()[0].strip()
+    suffix_index = reason.lower().find(". with loginfailexit enabled")
+    if suffix_index >= 0:
+        reason = reason[:suffix_index].strip()
+    lower = reason.lower()
+    if "invalid tunnel token" in lower or "unknown tunnel" in lower:
+        return ""
+    if "traffic exhausted" in lower:
+        return "流量已耗尽，隧道已自动关闭，请联系管理员充值。"
+    if "user is disabled" in lower:
+        return "账号已被禁用，请联系管理员。"
+    if lower.startswith("at most "):
+        return "同时开启的隧道数量已达上限。"
+    return f"隧道登录被服务器拒绝：{reason}" if reason else "隧道登录被服务器拒绝。"
 
 
 def format_bytes(value: int) -> str:
@@ -461,6 +491,7 @@ class Daemon:
             if line.strip():
                 tail = line.strip()
                 break
+        notice = friendly_exit_notice(info.log_tail)
         looks_error = info.exit_code != 0 or any(
             key in tail.lower() for key in ("error", "fail", "panic", "fatal")
         )
@@ -469,11 +500,15 @@ class Daemon:
             if state.get("exhausted"):
                 return
             state["starting"] = False
-            state["error"] = (
-                f"frpc 异常退出：{tail}" if tail and looks_error else ""
-            )
-            if looks_error and not tail:
-                state["error"] = f"frpc 异常退出（代码 {info.exit_code}）"
+            if notice is not None:
+                # 登录被服务器拒绝：空字符串表示令牌失效（已被接管），按正常断开处理。
+                state["error"] = notice
+            else:
+                state["error"] = (
+                    f"frpc 异常退出：{tail}" if tail and looks_error else ""
+                )
+                if looks_error and not tail:
+                    state["error"] = f"frpc 异常退出（代码 {info.exit_code}）"
             has_session = self.session is not None
         # Refresh immediately so the tunnel is shown as disconnected (and not as
         # "other client") without waiting for the next poll interval.
@@ -725,6 +760,7 @@ class Daemon:
                 "theme": settings.theme,
             },
             "version": __import__("fireflyfrp").__version__,
+            "protocol": DAEMON_PROTOCOL,
         }
 
     def set_theme(self, theme: str) -> dict[str, Any]:
@@ -739,7 +775,7 @@ class Daemon:
     def _dispatch(self, method: str, params: dict[str, Any]) -> Any:
         params = params or {}
         if method == "ping":
-            return {"pong": True}
+            return {"pong": True, "protocol": DAEMON_PROTOCOL}
         if method == "status":
             return self.status()
         if method == "list":

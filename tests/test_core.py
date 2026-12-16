@@ -174,6 +174,28 @@ class FrpcConfigTests(unittest.TestCase):
             self.assertEqual(resolve_frpc_path(config), binary)
 
 
+class ExitNoticeTests(unittest.TestCase):
+    def test_login_rejection_messages(self):
+        from fireflyfrp.daemon import friendly_exit_notice
+
+        tail = (
+            "login to the server failed: invalid tunnel token. "
+            "With loginFailExit enabled, no additional retries will be attempted"
+        )
+        self.assertEqual(friendly_exit_notice("prefix\n" + tail), "")
+        self.assertIn(
+            "流量已耗尽",
+            friendly_exit_notice("login to the server failed: traffic exhausted. With loginFailExit enabled"),
+        )
+        self.assertIn(
+            "账号已被禁用",
+            friendly_exit_notice("login to the server failed: user is disabled"),
+        )
+        self.assertEqual(
+            friendly_exit_notice("frpc 正常关闭"), None
+        )
+
+
 class ApiErrorTests(unittest.TestCase):
     def test_api_error_str(self):
         exc = ApiError(401, "登录已失效，请重新登录")

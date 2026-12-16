@@ -149,9 +149,9 @@ class DaemonFlowTests(DaemonTestBase):
         tunnel = None
         while time.time() < deadline:
             tunnel = daemon.status()["tunnels"][0]
-            if not tunnel["local_running"] and tunnel["status_kind"] != "online":
+            if not tunnel["local_running"] and tunnel["status_kind"] == "closed":
                 break
-            time.sleep(0.2)
+            time.sleep(0.1)
         self.assertFalse(tunnel["local_running"])
         self.assertEqual(tunnel["status_kind"], "closed")
 
