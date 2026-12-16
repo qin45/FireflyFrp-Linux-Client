@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "fireflyfrp-linux"
+version = "1.0.3"
+description = "FireflyFrp Linux client (CLI + GTK4 GUI)"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "qin45" }]
+dependencies = []
+
+[project.optional-dependencies]
+gui = []
+
+[project.scripts]
+fireflyfrp-cli = "fireflyfrp.cli:main"
+fireflyfrp = "fireflyfrp.gui:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+"fireflyfrp.gui" = ["style.css"]

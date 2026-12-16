@@ -1,0 +1,12 @@
+[Unit]
+Description=FireflyFrp client daemon
+After=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/fireflyfrp-cli daemon --foreground
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,3 @@
+#!/bin/sh
+# FireflyFrp GTK4 GUI launcher (installed to /usr/bin/fireflyfrp).
+PYTHONPATH="/usr/lib/fireflyfrp-gui${PYTHONPATH:+:$PYTHONPATH}" exec python3 -m fireflyfrp.gui "$@"

@@ -1,0 +1,3 @@
+#!/bin/sh
+# FireflyFrp CLI launcher (installed to /usr/bin/fireflyfrp-cli).
+PYTHONPATH="/usr/lib/fireflyfrp${PYTHONPATH:+:$PYTHONPATH}" exec python3 -m fireflyfrp.cli "$@"

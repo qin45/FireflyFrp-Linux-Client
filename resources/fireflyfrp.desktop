@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=FireflyFrp
+Name[zh_CN]=萤火内网穿透
+Comment=FireflyFrp Linux client
+Comment[zh_CN]=FireflyFrp Linux 客户端
+Exec=fireflyfrp
+Icon=fireflyfrp
+Terminal=false
+Categories=Network;
+StartupNotify=true
+StartupWMClass=com.fireflyfrp.Client

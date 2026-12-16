@@ -1,0 +1,92 @@
+/* FireflyFrp GTK4 / libadwaita styles. Uses libadwaita named colors so light
+   and dark themes both work. */
+
+window {
+  background-color: @window_bg_color;
+}
+
+.page-title {
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.section-title {
+  font-size: 12px;
+  opacity: 0.65;
+}
+
+.stat-value {
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.type-chip {
+  background-color: alpha(@window_fg_color, 0.08);
+  border-radius: 5px;
+  padding: 1px 6px;
+  font-size: 11px;
+}
+
+.status-online {
+  color: #2ec27e;
+  font-weight: 600;
+}
+
+.status-closed {
+  opacity: 0.55;
+  color: @window_fg_color;
+}
+
+.status-other {
+  opacity: 0.7;
+  color: @window_fg_color;
+}
+
+.status-starting,
+.status-stopping {
+  color: @accent_color;
+}
+
+.status-error,
+.status-exhausted,
+.error-label {
+  color: #e01b24;
+}
+
+.address-button {
+  padding: 0;
+  min-height: 0;
+  min-width: 0;
+  background: none;
+  font-family: monospace;
+  color: @window_fg_color;
+}
+
+.address-button:hover {
+  color: @accent_color;
+}
+
+.placeholder-label {
+  opacity: 0.55;
+  font-size: 12px;
+}
+
+.muted {
+  opacity: 0.65;
+  font-size: 12px;
+}
+
+.tunnel-card {
+  border-radius: 12px;
+  padding: 16px;
+}
+
+.stats-card {
+  border-radius: 12px;
+  padding: 16px 20px;
+}
+
+.card-button {
+  padding: 4px 10px;
+  min-height: 0;
+}
