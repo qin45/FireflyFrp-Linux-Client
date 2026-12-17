@@ -127,6 +127,103 @@ class DaemonFlowTests(DaemonTestBase):
         self.assertIsNotNone(daemon.tunnel_configs.load(tid))
         daemon.stop("mc")
 
+    def _install_token_checking_frpc(self, stale_delay: float = 0.0) -> None:
+        """假 frpc：配置里仍是 stale-token 时模拟登录被拒并退出，否则保持运行。"""
+        script = self.root / "fake-frpc-token"
+        delay = f"sleep {stale_delay}\n" if stale_delay > 0 else ""
+        script.write_text(
+            "#!/bin/sh\n"
+            'if grep -q "stale-token" "$2"; then\n'
+            + delay
+            + '  echo "connect to server error: invalid tunnel token"\n'
+            '  echo "login to the server failed: invalid tunnel token. With loginFailExit enabled, no additional retries will be attempted"\n'
+            "  exit 1\n"
+            "fi\n"
+            "exec sleep 300\n",
+            encoding="utf-8",
+        )
+        script.chmod(0o755)
+        config = json.loads(self.config_path.read_text(encoding="utf-8"))
+        config["frpcPath"] = str(script)
+        self.config_path.write_text(json.dumps(config), encoding="utf-8")
+
+    def _write_stale_config(self, daemon: Daemon, tid: str) -> None:
+        stored = daemon.tunnel_configs.load(tid)
+        assert stored is not None
+        token = self.backend.tunnels[0]["token"]
+        daemon.tunnel_configs.save(tid, stored.replace(token, "stale-token"))
+
+    def test_stale_local_token_is_refreshed_automatically(self):
+        self._install_token_checking_frpc()
+        daemon = self.make_daemon()
+        daemon.login(None, "Qin123", "password123")
+        daemon.create("tcp", "mc", "127.0.0.1", 25565)
+        tid = daemon.status()["tunnels"][0]["id"]
+        self._write_stale_config(daemon, tid)
+        self.backend.tunnels[0]["auto_activate"] = False
+        stale_token = self.backend.tunnels[0]["token"]
+
+        def activate_after_rotation() -> None:
+            # 服务端轮换令牌（另一台设备的新令牌已生效）后才把隧道标记为在线
+            deadline = time.time() + 8
+            while time.time() < deadline:
+                if self.backend.tunnels[0]["token"] != stale_token:
+                    self.backend.tunnels[0]["auto_activate"] = True
+                    return
+                time.sleep(0.02)
+
+        threading.Thread(target=activate_after_rotation, daemon=True).start()
+        rotates_before = sum(
+            1 for m, path in self.backend.requests
+            if m == "POST" and path == f"/api/v1/tunnels/{tid}/token"
+        )
+
+        status = daemon.start("mc")
+        tunnel = status["tunnels"][0]
+        self.assertEqual(tunnel["status_kind"], "online")
+        self.assertTrue(daemon.frpc.is_running(tid))
+        stored = daemon.tunnel_configs.load(tid) or ""
+        self.assertNotIn("stale-token", stored)
+        self.assertIn(self.backend.tunnels[0]["token"], stored)
+        rotates_after = sum(
+            1 for m, path in self.backend.requests
+            if m == "POST" and path == f"/api/v1/tunnels/{tid}/token"
+        )
+        self.assertEqual(rotates_after, rotates_before + 1)
+        daemon.stop("mc")
+
+    def test_stale_token_with_other_client_asks_confirmation(self):
+        self._install_token_checking_frpc(stale_delay=0.3)
+        daemon = self.make_daemon()
+        daemon.login(None, "Qin123", "password123")
+        daemon.create("tcp", "mc", "127.0.0.1", 25565)
+        tid = daemon.status()["tunnels"][0]["id"]
+        self._write_stale_config(daemon, tid)
+        self.backend.tunnels[0]["auto_activate"] = False
+
+        def other_client_goes_online() -> None:
+            # 本机 frpc 用旧令牌启动期间，另一个客户端接管了该隧道
+            time.sleep(0.35)
+            self.backend.tunnels[0]["active"] = True
+
+        threading.Thread(target=other_client_goes_online, daemon=True).start()
+        with self.assertRaises(DaemonError) as ctx:
+            daemon.start("mc")
+        self.assertEqual(ctx.exception.code, "confirmation_required")
+        self.assertFalse(daemon.frpc.is_running(tid))
+        self.assertFalse(
+            any(
+                m == "POST" and path == f"/api/v1/tunnels/{tid}/token"
+                for m, path in self.backend.requests
+            )
+        )
+
+        # 确认接管后强制轮换令牌并成功启动
+        self.backend.tunnels[0]["auto_activate"] = True
+        status = daemon.start("mc", force=True)
+        self.assertEqual(status["tunnels"][0]["status_kind"], "online")
+        daemon.stop("mc")
+
     def test_frpc_exit_refreshes_status(self):
         # Simulate an external kick/takeover: frpc exits after a short time and
         # the backend marks the tunnel inactive.

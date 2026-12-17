@@ -19,7 +19,7 @@ from .tls import CertificateTrustStore
 from .tunnel_store import TunnelConfigStore
 
 # Bumped whenever daemon IPC/behavior changes so clients restart stale daemons.
-DAEMON_PROTOCOL = 2
+DAEMON_PROTOCOL = 3
 TUNNEL_TYPES = ("tcp", "udp", "http", "https")
 _USERNAME_RE = __import__("re").compile(r"^[A-Za-z0-9_-]{3,32}$")
 
@@ -423,38 +423,142 @@ class Daemon:
             config = stored
             if needs_rotate or not config:
                 config = self._rotate_and_save(tid)
-            with self._lock:
-                self.local[tid] = {"exhausted": False, "error": "", "starting": True}
-            try:
-                self.frpc.start(tid, config, self._on_frpc_exit)
-            except Exception as exc:
+            attempt = 0
+            while True:
                 with self._lock:
-                    self.local[tid] = {
-                        "exhausted": False,
-                        "error": str(exc),
-                        "starting": False,
-                    }
-                raise DaemonError(str(exc), code="frpc_error") from exc
-            active = self._wait_for_active(tid)
-            with self._lock:
-                state = self.local.setdefault(tid, {})
-                state["starting"] = False
-                if state.get("exhausted"):
-                    pass
-                elif active:
-                    state["error"] = ""
-                elif not self.frpc.is_running(tid):
-                    if not state.get("error"):
-                        state["error"] = "隧道未上线，请查看 frpc 日志。"
-                else:
+                    self.local[tid] = {"exhausted": False, "error": "", "starting": True}
+                captured: dict[str, Any] = {"info": None}
+                capturing = {"enabled": True}
+                exit_event = threading.Event()
+
+                def on_exit(
+                    info: FrpcExitInfo,
+                    _captured: dict[str, Any] = captured,
+                    _capturing: dict[str, bool] = capturing,
+                    _event: threading.Event = exit_event,
+                ) -> None:
+                    # 启动等待期间先暂存退出信息，由 start() 统一处理（必要时换取新令牌重试）
+                    if _capturing["enabled"]:
+                        _captured["info"] = info
+                        _event.set()
+                        return
+                    self._on_frpc_exit(info)
+
+                try:
+                    self.frpc.start(tid, config, on_exit)
+                except Exception as exc:
+                    capturing["enabled"] = False
+                    with self._lock:
+                        self.local[tid] = {
+                            "exhausted": False,
+                            "error": str(exc),
+                            "starting": False,
+                        }
+                    raise DaemonError(str(exc), code="frpc_error") from exc
+
+                active = self._wait_for_active(tid)
+                exit_info = captured["info"]
+                if not active and exit_info is None and not self.frpc.is_running(tid):
+                    # 进程退出线程有约 150ms 延迟，稍等退出信息写入
+                    exit_event.wait(0.8)
+                    exit_info = captured["info"]
+
+                with self._lock:
+                    state = self.local.setdefault(tid, {})
+                    state["starting"] = False
+                    exhausted = bool(state.get("exhausted"))
+
+                if exhausted:
+                    capturing["enabled"] = False
                     self.frpc.stop(tid)
-                    if not state.get("error"):
+                    try:
+                        self.refresh_user()
+                    except ApiError:
+                        pass
+                    return self.status()
+
+                if active:
+                    capturing["enabled"] = False
+                    with self._lock:
+                        self.local.setdefault(tid, {})["error"] = ""
+                    try:
+                        self.refresh_user()
+                    except ApiError:
+                        pass
+                    return self.status()
+
+                if (
+                    attempt == 0
+                    and exit_info is not None
+                    and friendly_exit_notice(exit_info.log_tail) == ""
+                ):
+                    # 令牌无效/隧道不存在：刷新服务端状态，判断是本机配置过期还是已被其他客户端接管
+                    capturing["enabled"] = False
+                    self.frpc.stop(tid)
+                    fresh_user: dict[str, Any] | None = None
+                    session_ended = False
+                    try:
+                        fresh_user = self.api.get_user()
+                        with self._lock:
+                            self.user = fresh_user
+                    except ApiError as exc:
+                        if exc.status_code == 401:
+                            self._handle_session_expired()
+                            session_ended = True
+                        elif exc.status_code == 403:
+                            self._handle_account_disabled()
+                            session_ended = True
+                    if session_ended:
+                        return self.status()
+                    if fresh_user is not None:
+                        fresh_tunnel = next(
+                            (
+                                t
+                                for t in (fresh_user.get("tunnels") or [])
+                                if t.get("id") == tid
+                            ),
+                            None,
+                        )
+                        if fresh_tunnel is None:
+                            with self._lock:
+                                self.local.setdefault(tid, {})["error"] = "找不到隧道。"
+                            raise DaemonError("找不到隧道。", code="not_found")
+                        if fresh_tunnel.get("active"):
+                            message = (
+                                "该隧道正在其他客户端运行。继续将重置令牌并断开其他客户端，是否继续？"
+                            )
+                            with self._lock:
+                                self.local.setdefault(tid, {})["error"] = ""
+                            raise DaemonError(
+                                message,
+                                code="confirmation_required",
+                                data={"message": message},
+                            )
+                        self.tunnel_configs.delete(tid)
+                        config = self._rotate_and_save(tid)
+                        attempt += 1
+                        continue
+
+                # 启动失败：保留退出原因
+                capturing["enabled"] = False
+                if self.frpc.is_running(tid):
+                    self.frpc.stop(tid)
+                notice = (
+                    friendly_exit_notice(exit_info.log_tail)
+                    if exit_info is not None
+                    else None
+                )
+                with self._lock:
+                    state = self.local.setdefault(tid, {})
+                    if notice:
+                        state["error"] = notice
+                    elif not state.get("error"):
                         state["error"] = "隧道未上线，请查看 frpc 日志。"
-            try:
-                self.refresh_user()
-            except ApiError:
-                pass
-            return self.status()
+                try:
+                    self.refresh_user()
+                except ApiError:
+                    pass
+                return self.status()
 
     def _wait_for_active(self, tunnel_id: str) -> bool:
         for _ in range(20):

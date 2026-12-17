@@ -211,9 +211,14 @@ class FrpcProcessManager:
         code = process.wait()
         time.sleep(0.15)
         with self._lock:
-            if self._processes.get(instance.tunnel_id) is instance:
+            current = self._processes.get(instance.tunnel_id) is instance
+            if current:
                 self._processes.pop(instance.tunnel_id, None)
             suppress = instance.suppress_exit
+        if not current:
+            # 旧进程退出时该隧道已有新进程在运行：不要删除新进程的配置，也不要回调
+            instance.close()
+            return
         instance.delete_config()
         instance.close()
         if suppress or on_exit is None:
